@@ -1,8 +1,12 @@
-# Python
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
+
+# C extensions
 *.so
+
+# Distribution / packaging
 .Python
 build/
 develop-eggs/
@@ -19,61 +23,66 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-MANIFEST
-*.manifest
-*.spec
+
+# Installer logs
 pip-log.txt
 pip-delete-this-directory.txt
-.tox/
-.coverage
-.pytest_cache/
-htmlcov/
-*.cover
-.hypothesis/
+
+# Pydantic v2 cache
+.pydantic_dynamic_files/
+.pydantic_self_maps/
 
 # Virtual environments
 venv/
-env/
 ENV/
-.venv
+.env
+.venv/
+env/
 
-# Node
+# IDEs
+.idea/
+.vscode/settings.json
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# Type checking
+.mypy_cache/
+.dmypy.json
+.dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# Node.js (for frontend)
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
-.pnpm-debug.log*
+package-lock.json
+pnpm-lock.yaml
+
+# Frontend build outputs
 dist/
-dist-ssr/
+build/
 *.local
 
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# Environment
-.env
-.env.local
-.env.*.local
-
-# Database
+# SQLite database (will be recreated from models)
+data.db
 *.db
+database.db
 *.sqlite
-*.sqlite3
-data/*.db
 
-# Uploads
-uploads/*
-!uploads/.gitkeep
-
-# OS
+# OS files
 .DS_Store
 Thumbs.db
+ehthumbs.db
 
-# Logs
-*.log
-logs/
+# Environment variables template (optional ignore)
+.env.local
+
+# Pydantic v2 dynamic imports (if used)
+.pydantic_dynamic_files/
