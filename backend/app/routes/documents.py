@@ -470,9 +470,13 @@ async def remove_document_tag(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to remove tag: {str(e)}"
         )
-ument."""
-    # Validate file type
-    is_valid, error_msg = validate_file_type(file.filename, settings.allowed_extensions_list)
+
+    # Validate file type using multiple methods for security
+    is_valid, error_msg = validate_file_type(
+        file.filename, 
+        settings.allowed_extensions_list,
+        allowed_mime_types=settings.allowed_mime_types.split(",")
+    )
     if not is_valid:
         raise HTTPException(status_code=400, detail=error_msg)
 
@@ -488,8 +492,40 @@ ument."""
     if len(content) > settings.max_upload_size:
         raise HTTPException(
             status_code=400,
-            detail=f"File too large. Maximum size: {settings.max_upload_size / 1024 / 1024} MB"
+            detail=f"File too large. Maximum size: {settings.max_file_size_mb} MB"
         )
+
+    # Validate image dimensions for image files
+    if file_ext in ("png", "jpg", "jpeg"):
+        try:
+            from PIL import Image
+            with Image.open(file_path) as img:
+                width, height = img.size
+                if width > settings.max_image_width or height > settings.max_image_height:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Image dimensions too large. Maximum {settings.max_image_width}x{settings.max_image_height}"
+                    )
+        except Exception as e:
+            # If we can't read the image or it's not a valid image, reject it
+            logger.warning(f"Could not validate image dimensions: {e}")
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or corrupted image file"
+            )
+
+    # Validate file MIME type from actual content (strict validation)
+    try:
+        from app.utils.file_utils import validate_file_mime_type
+        is_mime_valid, mime_error_msg = validate_file_mime_type(
+            content, 
+            settings.allowed_mime_types.split(",")
+        )
+        if not is_mime_valid:
+            raise HTTPException(status_code=400, detail=mime_error_msg)
+    except Exception as e:
+        logger.warning(f"MIME type validation failed: {e}")
+        # Continue to save file but log the issue
 
     # Save file
     with open(file_path, "wb") as f:

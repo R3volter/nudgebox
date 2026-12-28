@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.config import settings
 from app.database import init_db
@@ -65,16 +66,72 @@ app = FastAPI(
     openapi_url="/api/openapi.json"
 )
 
-# Configure CORS
+# Security: Add middleware for CORS and security headers after app is created
+cors_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins_list,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins,
+    allow_credentials=False,  # Security: disallow credentials for safety
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "Origin", "Accept", "X-Requested-With"],
 )
 
+# Security headers middleware using Request response hook
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    """Add security headers to all responses."""
+    response = await call_next(request)
+    
+    # Content-Security-Policy
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "font-src 'self'; "
+        "connect-src 'self'; "
+        "frame-ancestors 'none'; "
+    )
+    
+    # X-Content-Type-Options: prevent MIME type sniffing
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    
+    # X-Frame-Options: prevent clickjacking
+    response.headers["X-Frame-Options"] = "DENY"
+    
+    # X-XSS-Protection
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    
+    # Strict-Transport-Security (HSTS) - for HTTPS deployments
+    if settings.debug:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    
+    # Referrer-Policy
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    
+    # Permissions-Policy (formerly Feature-Policy)
+    response.headers["Permissions-Policy"] = (
+        "geolocation=(), "
+        "camera=(), "
+        "microphone=(), "
+        "payment=(), "
+        "interest-cohort=()"
+    )
+    
+    return response
 
+# Request logging middleware
+@app.middleware("http")
+async def request_logging_middleware(request: Request, call_next):
+    """Log all requests for monitoring."""
+    logger.debug(f"Request received: {request.method} {request.url.path}")
+    response = await call_next(request)
+    logger.debug(f"Response sent: {response.status_code} to {request.client.host if request.client else 'unknown'}")
+    return response
+
+
+# Exception handlers for sensitive data exposure prevention
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Global exception handler for unhandled exceptions."""
